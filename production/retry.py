@@ -1,6 +1,6 @@
 """Bounded repair of failed lines only. Never rewrite prior takes or change voices."""
 import argparse,hashlib,json,pathlib,re,copy
-ENGINES=("pocket","chatterbox","kitten")
+ENGINES=("pocket","chatterbox","kitten","qwen3")
 MAX_EXTRA_PER_LINE=4
 BATCH=2
 def read(p):return json.loads(p.read_text())

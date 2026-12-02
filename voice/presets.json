@@ -92,6 +92,34 @@
       "voice": "Jasper",
       "accent": "unverified",
       "status": "candidate"
+    },
+    "qwen_uk_female": {
+      "engine": "qwen3",
+      "voice": "qwen_uk_female",
+      "accent": "unverified",
+      "status": "candidate",
+      "description": "Adult woman speaking contemporary standard southern British English. Clear connected speech and a natural mid-range timbre."
+    },
+    "qwen_uk_male": {
+      "engine": "qwen3",
+      "voice": "qwen_uk_male",
+      "accent": "unverified",
+      "status": "candidate",
+      "description": "Adult man speaking contemporary standard southern British English. Clear connected speech and a natural mid-low timbre."
+    },
+    "qwen_ca_female": {
+      "engine": "qwen3",
+      "voice": "qwen_ca_female",
+      "accent": "unverified",
+      "status": "candidate",
+      "description": "Adult woman speaking standard Canadian English, with natural Canadian vowels and rhotic pronunciation. Clear connected speech and a natural mid-range timbre."
+    },
+    "qwen_ca_male": {
+      "engine": "qwen3",
+      "voice": "qwen_ca_male",
+      "accent": "unverified",
+      "status": "candidate",
+      "description": "Adult man speaking standard Canadian English, with natural Canadian vowels and rhotic pronunciation. Clear connected speech and a natural mid-low timbre."
     }
   },
   "capabilities": {
@@ -123,6 +151,11 @@
       "verified_accent": false,
       "backend": "cpp",
       "raw_reference_cloning": false
+    },
+    "qwen3": {
+      "native_direction": true,
+      "verified_accent": false,
+      "enabled": true
     }
   },
   "rejected_voices": {
