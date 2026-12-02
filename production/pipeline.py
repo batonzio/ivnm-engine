@@ -7,6 +7,7 @@ sys.path.insert(0,str(ROOT/"audio-qa"))
 from quality import signal,select
 sys.path.insert(0,str(ROOT/"postprocess"))
 from mastering import cleanup,master,repetition_report
+from retry import ENGINES
 def load_module(name,path):
     spec=importlib.util.spec_from_file_location(name,path)
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
@@ -61,7 +62,7 @@ def prepare(args):
         if not t["lesson"] or not t["slide"]:t["status"]="blocked";t["reasons"].append("Lesson and slide bindings required")
     write(out/"plan.json",plan)
     if any(t["status"]!="ready" for t in plan["tracks"]):raise SystemExit("Blocked tracks; inspect plan.json. Nothing rendered or published.")
-    tasks={e:[] for e in ("pocket","chatterbox","kitten")}
+    tasks={e:[] for e in ENGINES}
     for t in plan["tracks"]:
         for i,line in enumerate(t["lines"]):
             cfg=presets["voices"][line["voice_key"]]
@@ -86,6 +87,9 @@ def synth(args):
     elif args.engine=="chatterbox":
         from chatterbox.tts_turbo import ChatterboxTurboTTS
         model=ChatterboxTurboTTS.from_pretrained(device="cpu");sr=model.sr;default=model.conds
+    elif args.engine=="qwen3":
+        from qwen_voice import load_model
+        model=load_model()
     else:
         from kitten_tts_cpp import KittenTTS
         model=KittenTTS("KittenML/kitten-tts-2",decoder="default",threads=4,repack=False);sr=model.sample_rate
@@ -115,6 +119,9 @@ def synth(args):
                 elif cfg["voice"]=="default":model.conds=default
                 else:raise ValueError("Missing Chatterbox reference")
                 raw=model.generate(text).detach().cpu().numpy()
+            elif args.engine=="qwen3":
+                from qwen_voice import generate
+                raw,sr=generate(model,line,cfg,text)
             else:
                 if ref:raise ValueError("Raw Kitten references disabled")
                 raw=model.generate(text,voice=cfg["voice"],preset="expressive" if line["emotion"]!="neutral" or line["emphasis"] else "stable",temperature=.8,top_p=1.,top_k=100,min_p=0.,advanced={"seed":seed})
@@ -230,7 +237,7 @@ def judge(args):
     write(out/"manifest.json",manifest)
     if failed:raise SystemExit("Missing acceptable take; no publication")
 def main():
-    p=argparse.ArgumentParser();p.add_argument("mode",choices=["prepare","synth","judge"]);p.add_argument("--md",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,default=pathlib.Path("out"));p.add_argument("--registry",type=pathlib.Path);p.add_argument("--assets",type=pathlib.Path,default=pathlib.Path("refs"));p.add_argument("--demo",action="store_true");p.add_argument("--engine",choices=["pocket","chatterbox","kitten"]);p.add_argument("--retry",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("mode",choices=["prepare","synth","judge"]);p.add_argument("--md",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,default=pathlib.Path("out"));p.add_argument("--registry",type=pathlib.Path);p.add_argument("--assets",type=pathlib.Path,default=pathlib.Path("refs"));p.add_argument("--demo",action="store_true");p.add_argument("--engine",choices=ENGINES);p.add_argument("--retry",action="store_true");a=p.parse_args()
     if a.mode=="prepare":prepare(a)
     elif a.mode=="synth":synth(a)
     else:judge(a)

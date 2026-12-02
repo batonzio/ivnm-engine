@@ -1,0 +1,65 @@
+name: Directed voice MP3 and HTML bundle
+
+on:
+  push:
+    branches: [directed-voice-actions]
+    paths:
+      - '.github/workflows/directed-voice.yml'
+      - 'production/**'
+      - 'voice/presets.json'
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Committed Markdown script within production/examples
+        default: directed-voice.md
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      OMP_NUM_THREADS: '4'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      SCRIPT_NAME: ${{ inputs.script || 'directed-voice.md' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install audio tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg sox
+          python -m pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir qwen-tts==0.1.1 soundfile PyYAML faster-whisper speechbrain==1.0.3 'huggingface_hub<1'
+      - name: Prepare and synthesise
+        run: |
+          [[ "$SCRIPT_NAME" =~ ^[A-Za-z0-9_-]+\.md$ ]]
+          python -m unittest discover -s production -p 'test_retry.py' -v
+          python production/pipeline.py prepare --demo --md "production/examples/$SCRIPT_NAME"
+          python -c 'import json; d=json.load(open("out/tasks.json")); assert d["qwen3"] and not any(v for k,v in d.items() if k != "qwen3"), "Use only Qwen audition voices in this workflow"'
+          python -u production/pipeline.py synth --engine qwen3
+      - name: Verify transcripts and export ZIP
+        run: |
+          python -u production/pipeline.py judge
+          python production/bundle_voice.py out directed-voice.zip
+      - name: Upload ZIP
+        uses: actions/upload-artifact@v6
+        with:
+          name: directed-voice
+          path: directed-voice.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: directed-voice-diagnostics
+          path: out/*.json
+          retention-days: 7
